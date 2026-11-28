@@ -42,10 +42,10 @@ public interface CaseRepository extends JpaRepository<Case, UUID> {
               and (:relation is null
                    or (:relation = 'ASSIGNED_TO_ME' and exists
                        (select a.id from Assignation a where a.caseEntity = c
-                        and a.professionalUserId.userId = :professionalId))
+                        and a.professionalUserId.userId = :professionalId and a.closedAt is null))
                    or (:relation = 'NOT_ASSIGNED_TO_ME' and not exists
                        (select a.id from Assignation a where a.caseEntity = c
-                        and a.professionalUserId.userId = :professionalId)))
+                        and a.professionalUserId.userId = :professionalId and a.closedAt is null)))
             """,
             countQuery = """
             select count(c) from Case c
@@ -58,10 +58,10 @@ public interface CaseRepository extends JpaRepository<Case, UUID> {
               and (:relation is null
                    or (:relation = 'ASSIGNED_TO_ME' and exists
                        (select a.id from Assignation a where a.caseEntity = c
-                        and a.professionalUserId.userId = :professionalId))
+                        and a.professionalUserId.userId = :professionalId and a.closedAt is null))
                    or (:relation = 'NOT_ASSIGNED_TO_ME' and not exists
                        (select a.id from Assignation a where a.caseEntity = c
-                        and a.professionalUserId.userId = :professionalId)))
+                        and a.professionalUserId.userId = :professionalId and a.closedAt is null)))
             """)
     Page<UUID> findPageIds(@Param("citizenId") UUID citizenId,
                            @Param("professionalId") UUID professionalId,

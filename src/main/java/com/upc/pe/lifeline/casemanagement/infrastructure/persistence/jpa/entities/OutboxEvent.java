@@ -37,6 +37,14 @@ public class OutboxEvent extends AuditableModel {
 
     private LocalDateTime publishedAt;
 
+    @Column(length = 120)
+    private String lastFailure;
+
+    @Column(nullable = false)
+    private int recoveryCount;
+
+    private LocalDateTime lastRecoveredAt;
+
     public OutboxEvent() {}
 
     public OutboxEvent(UUID aggregateId, String eventType, Map<String, Object> payload) {

@@ -91,6 +91,9 @@ class CaseNotificationTest {
 
     private MockMvc mvc;
 
+    @Autowired
+    private com.upc.pe.lifeline.casemanagement.application.internal.security.GuestConsultationAccess guestAccess;
+
     @BeforeEach
     void setUp() {
         when(eligibility.isApproved(any(UUID.class))).thenReturn(true);
@@ -149,6 +152,7 @@ class CaseNotificationTest {
 
         mvc.perform(post("/api/v1/notification-tokens")
                         .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Consultation-Token", guestAccess.issue(guestConsultation.getId()))
                         .content("{\"token\":\"shared-phone\",\"consultationId\":\"" + guestConsultation.getId() + "\"}"))
                 .andExpect(status().isNoContent());
 
@@ -245,6 +249,35 @@ class CaseNotificationTest {
         assertThat(tokens.findAll()).hasSize(1);
         assertThat(tokens.findByToken("same-device").orElseThrow().getUserId()).isEqualTo(secondCitizen);
         assertThat(tokens.findByToken("same-device").orElseThrow().getConsultationId()).isNull();
+    }
+
+    @Test
+    void disabledProviderDoesNotMarkDeliverySentOrConsumeAnAttempt() {
+        var caseEntity = cases.save(new Case(consultation(UUID.randomUUID(), true)));
+        listener.on(new CaseStatusChangedEvent(caseEntity.getId(), CaseStatus.AVAILABLE, CaseStatus.ASSIGNED));
+        when(sender.isDisabled()).thenReturn(true);
+        deliveryService.dispatchDue();
+        var delivery = deliveries.findByCaseIdAndStatus(caseEntity.getId(), "ASSIGNED").orElseThrow();
+        assertThat(delivery.getSentAt()).isNull();
+        assertThat(delivery.getAttempts()).isZero();
+        verify(sender, never()).send(any(), any());
+    }
+
+    @Test
+    void aDeviceCanFollowTwoGuestConsultationsWithoutOverwritingEitherSubscription() throws Exception {
+        var first = consultation(null, true);
+        var second = consultation(null, true);
+        for (var consultation : List.of(first, second)) {
+            mvc.perform(post("/api/v1/notification-tokens").contentType(MediaType.APPLICATION_JSON)
+                    .header("X-Consultation-Token", guestAccess.issue(consultation.getId()))
+                    .content("{\"token\":\"guest-device\",\"consultationId\":\"" + consultation.getId() + "\"}"))
+                    .andExpect(status().isNoContent());
+        }
+        assertThat(tokens.findByConsultationId(first.getId())).hasSize(1);
+        assertThat(tokens.findByConsultationId(second.getId())).hasSize(1);
+        mvc.perform(post("/api/v1/notification-tokens").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"untrusted-device\",\"consultationId\":\"" + first.getId() + "\"}"))
+                .andExpect(status().isNotFound());
     }
 
     private void register(UUID citizenId, String deviceToken, UUID consultationId) throws Exception {

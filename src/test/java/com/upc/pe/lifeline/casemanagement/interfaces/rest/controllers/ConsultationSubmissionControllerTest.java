@@ -72,10 +72,14 @@ class ConsultationSubmissionControllerTest {
 
         mvc.perform(post("/api/v1/consultation-submissions")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body(UUID.randomUUID(), key, false, "otro texto")))
+                        .content(body))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.idempotencyKey").value(key.toString()))
                 .andExpect(jsonPath("$.helpRequested").value(true));
+        mvc.perform(post("/api/v1/consultation-submissions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(UUID.randomUUID(), key, false, "otro texto")))
+                .andExpect(status().isConflict());
     }
 
     @Test

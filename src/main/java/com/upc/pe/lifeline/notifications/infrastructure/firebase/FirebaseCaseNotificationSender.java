@@ -34,9 +34,14 @@ public class FirebaseCaseNotificationSender implements CaseNotificationSender {
     }
 
     @Override
+    public boolean isDisabled() {
+        return !enabled || credentials.isEmpty();
+    }
+
+    @Override
     public NotificationSendResult send(CasePushMessage message, List<String> tokens) {
-        if (!enabled || credentials.isEmpty() || tokens == null || tokens.isEmpty()) {
-            return new NotificationSendResult(true, List.of());
+        if (isDisabled() || tokens == null || tokens.isEmpty()) {
+            return new NotificationSendResult(false, List.of());
         }
         List<Message> messages = new ArrayList<>();
         for (String token : tokens) {
@@ -59,10 +64,12 @@ public class FirebaseCaseNotificationSender implements CaseNotificationSender {
     private NotificationSendResult result(List<String> tokens, BatchResponse response) {
         List<String> invalidTokens = new ArrayList<>();
         boolean otherFailure = false;
+        boolean anyAccepted = false;
         List<SendResponse> responses = response.getResponses();
         for (int index = 0; index < responses.size(); index++) {
             SendResponse item = responses.get(index);
             if (item.isSuccessful()) {
+                anyAccepted = true;
                 continue;
             }
             if (invalidToken(item.getException())) {
@@ -71,7 +78,7 @@ public class FirebaseCaseNotificationSender implements CaseNotificationSender {
                 otherFailure = true;
             }
         }
-        return new NotificationSendResult(!otherFailure, invalidTokens);
+        return new NotificationSendResult(anyAccepted && !otherFailure, invalidTokens);
     }
 
     private boolean invalidToken(FirebaseMessagingException exception) {

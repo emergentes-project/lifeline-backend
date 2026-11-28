@@ -1,0 +1,76 @@
+name: lifeline-rel-e2e
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: lifeline_e2e
+      POSTGRES_USER: lifeline_e2e
+      POSTGRES_PASSWORD: local-e2e-only
+    ports: ["127.0.0.1:25432:5432"]
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lifeline_e2e -d lifeline_e2e"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  broker:
+    image: apache/activemq-artemis:2.40.0
+    environment:
+      ARTEMIS_USER: lifeline_e2e
+      ARTEMIS_PASSWORD: local-e2e-only
+      ANONYMOUS_LOGIN: "false"
+    ports: ["127.0.0.1:62616:61616", "127.0.0.1:62617:61617"]
+    volumes:
+      - broker-data:/var/lib/artemis-instance
+      - ./.state/broker.xml:/var/lib/artemis-instance/etc-override/broker.xml:ro
+      - ./.state/tls:/var/lib/artemis-instance/tls:ro
+  backend: &backend-definition
+    image: eclipse-temurin:21-jre
+    entrypoint: ["java", "-Xmx512m", "-jar", "/app/backend.jar"]
+    volumes:
+      - ../target/lifeline-backend-0.0.1-SNAPSHOT.jar:/app/backend.jar:ro
+      - ./.state/trust.p12:/app/trust.p12:ro
+    ports: ["127.0.0.1:18080:8080"]
+    environment:
+      SPRING_PROFILES_ACTIVE: integration
+      DB_URL: jdbc:postgresql://postgres:5432/lifeline_e2e
+      DB_USERNAME: lifeline_e2e
+      DB_PASSWORD: local-e2e-only
+      JPA_DDL_AUTO: update
+      JWT_SECRET: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      ARTEMIS_BROKER_URL: "tcp://broker:61617?sslEnabled=true&verifyHost=true&trustStoreType=PKCS12&trustStorePath=/app/trust.p12&trustStorePassword=1111111111111111111111111111111111111111111111111111111111111111&initialConnectAttempts=1&reconnectAttempts=0&retryInterval=200&callTimeout=3000&callFailoverTimeout=3000&clientFailureCheckPeriod=1000&connectionTTL=5000&blockOnDurableSend=true"
+      ARTEMIS_USER: lifeline_e2e
+      ARTEMIS_PASSWORD: local-e2e-only
+      CLOUDINARY_ENABLED: "false"
+      CLOUDINARY_CLOUD_NAME: fixture
+      CLOUDINARY_API_KEY: fixture
+      CLOUDINARY_API_SECRET: fixture
+      LIFELINE_OUTBOX_PUBLISH_DELAY: 1s
+      LIFELINE_OUTBOX_MAX_ATTEMPTS: "3"
+      LIFELINE_NOTIFICATIONS_FIREBASE_ENABLED: "false"
+    depends_on:
+      postgres: {condition: service_healthy}
+      broker: {condition: service_started}
+  backend2:
+    <<: *backend-definition
+    profiles: [concurrency]
+    ports: ["127.0.0.1:18081:8080"]
+  worker:
+    image: eclipse-temurin:21-jre
+    entrypoint: ["java", "-Xmx256m", "-jar", "/app/worker.jar"]
+    volumes:
+      - ../../lifeline-worker/target/lifeline-worker-0.0.1-SNAPSHOT.jar:/app/worker.jar:ro
+      - ./.state/trust.p12:/app/trust.p12:ro
+    environment:
+      JWT_SECRET: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      LIFELINE_BACKEND_URL: http://backend:8080
+      LIFELINE_WORKER_READINESS_DELAY: 1s
+      LIFELINE_WORKER_CONNECT_TIMEOUT: 1s
+      LIFELINE_WORKER_READ_TIMEOUT: 1s
+      ARTEMIS_BROKER_URL: "tcp://broker:61617?sslEnabled=true&verifyHost=true&trustStoreType=PKCS12&trustStorePath=/app/trust.p12&trustStorePassword=1111111111111111111111111111111111111111111111111111111111111111&consumerWindowSize=0&initialConnectAttempts=1&reconnectAttempts=0&retryInterval=200&callTimeout=3000&callFailoverTimeout=3000&clientFailureCheckPeriod=1000&connectionTTL=5000&useTopologyForLoadBalancing=false"
+      ARTEMIS_USER: lifeline_e2e
+      ARTEMIS_PASSWORD: local-e2e-only
+    depends_on: [backend, broker]
+volumes:
+  postgres-data:
+  broker-data:

@@ -52,7 +52,9 @@ public class SecurityConfiguration {
                                 "/api/v1/consultation-submissions",
                                 "/api/v1/consultation-submissions/{consultationId}/photo").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/notification-tokens").permitAll()
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/notification-tokens").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/roles").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/consultation-submissions/{consultationId}/tracking").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/consultation-submissions/{consultationId}/photo")
                         .permitAll()
                         .requestMatchers("/api/v1/internal/**").hasAuthority("SERVICE")
@@ -74,7 +76,7 @@ public class SecurityConfiguration {
         configuration.setAllowedOrigins(Arrays.stream(allowedOrigins.split(","))
                 .map(String::strip).filter(origin -> !origin.isEmpty()).toList());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "X-Consultation-Token"));
         configuration.setAllowCredentials(false);
         configuration.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

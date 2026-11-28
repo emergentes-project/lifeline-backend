@@ -63,6 +63,9 @@ public class NotificationDeliveryService {
     }
 
     public void dispatchDue() {
+        if (sender.isDisabled()) {
+            return;
+        }
         List<UUID> due = deliveries.findDueIds(maxAttempts, now());
         for (UUID deliveryId : due) {
             try {
@@ -74,7 +77,7 @@ public class NotificationDeliveryService {
     }
 
     private void dispatchOne(UUID deliveryId) {
-        NotificationDelivery delivery = deliveries.findById(deliveryId).orElse(null);
+        NotificationDelivery delivery = deliveries.findByIdForUpdate(deliveryId).orElse(null);
         if (delivery == null || delivery.getSentAt() != null || delivery.getAttempts() >= maxAttempts) {
             return;
         }
@@ -90,7 +93,7 @@ public class NotificationDeliveryService {
         }
         List<String> recipients = recipients(caseEntity.getConsultationSubmission());
         if (recipients.isEmpty()) {
-            delivery.markSent(now());
+            delivery.recordFailure(nextAttempt(delivery.getAttempts()));
             return;
         }
         try {
@@ -109,10 +112,11 @@ public class NotificationDeliveryService {
 
     private void forgetInvalidTokens(List<String> invalidTokens) {
         for (String invalidToken : invalidTokens) {
-            tokens.findByToken(invalidToken).ifPresent(stored -> {
-                tokens.delete(stored);
+            var obsolete = tokens.findAllByToken(invalidToken);
+            if (!obsolete.isEmpty()) {
+                tokens.deleteAll(obsolete);
                 LOGGER.warn("Removed an unregistered notification token");
-            });
+            }
         }
     }
 

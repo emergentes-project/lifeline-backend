@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import org.hibernate.annotations.Check;
 
@@ -12,15 +13,19 @@ import java.util.UUID;
 
 @Getter
 @Entity
-@Table(name = "notification_tokens")
+@Table(name = "notification_tokens", uniqueConstraints = @UniqueConstraint(
+        name = "notification_tokens_token_scope_uk", columnNames = {"token", "scope"}))
 @Check(constraints = "user_id IS NOT NULL OR consultation_id IS NOT NULL")
 public class NotificationToken {
     @Id
     @Column(nullable = false, updatable = false, columnDefinition = "uuid")
     private UUID id;
 
-    @Column(nullable = false, unique = true, length = 255)
+    @Column(nullable = false, length = 255)
     private String token;
+
+    @Column(nullable = false, length = 80)
+    private String scope;
 
     @Column(name = "user_id", columnDefinition = "uuid")
     private UUID userId;
@@ -46,6 +51,7 @@ public class NotificationToken {
         }
         this.userId = userId;
         this.consultationId = consultationId;
+        this.scope = userId != null ? "citizen:" + userId : "guest:" + consultationId;
         this.updatedAt = updatedAt;
     }
 }

@@ -56,7 +56,14 @@ public class OutboxClaimStore {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordFailure(UUID id, LocalDateTime now, Duration retryDelay, int maxAttempts) {
+        recordFailure(id, now, retryDelay, maxAttempts, null);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void recordFailure(UUID id, LocalDateTime now, Duration retryDelay, int maxAttempts, String failureType) {
         events.findById(id).ifPresent(event -> {
+            // Only a class/category is retained; exception messages may contain broker credentials.
+            event.setLastFailure(failureType == null ? null : failureType.substring(0, Math.min(120, failureType.length())));
             int attempts = event.getAttempts() + 1;
             event.setAttempts(attempts);
             if (attempts >= maxAttempts) {

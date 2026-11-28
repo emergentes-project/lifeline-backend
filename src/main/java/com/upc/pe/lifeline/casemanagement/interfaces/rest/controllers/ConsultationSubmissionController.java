@@ -7,6 +7,10 @@ import com.upc.pe.lifeline.casemanagement.domain.services.ConsultationSubmission
 import com.upc.pe.lifeline.casemanagement.domain.services.ConsultationPhotoCommandService;
 import com.upc.pe.lifeline.casemanagement.domain.services.ConsultationPhotoQueryService;
 import com.upc.pe.lifeline.casemanagement.application.ports.ProfessionalEligibilityChecker;
+import com.upc.pe.lifeline.casemanagement.application.internal.security.GuestConsultationAccess;
+import com.upc.pe.lifeline.casemanagement.infrastructure.persistence.jpa.repositories.CaseRepository;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import java.time.LocalDateTime;
 import com.upc.pe.lifeline.casemanagement.domain.model.commands.UploadConsultationPhotoCommand;
 import com.upc.pe.lifeline.casemanagement.domain.model.queries.GetConsultationPhotoUrlQuery;
 import com.upc.pe.lifeline.casemanagement.domain.model.queries.FilterConsultationSubmissionsQuery;
@@ -53,19 +57,24 @@ public class ConsultationSubmissionController {
     private final ConsultationPhotoQueryService photoQueries;
     private final ProfessionalEligibilityChecker eligibility;
     private final UserQueryService users;
+    private final GuestConsultationAccess guestAccess;
+    private final CaseRepository cases;
 
     public ConsultationSubmissionController(ReceiveConsultationSubmissionCommandService reception,
                                             ConsultationSubmissionQueryService queries,
                                             ConsultationPhotoCommandService photoCommands,
                                             ConsultationPhotoQueryService photoQueries,
                                             ProfessionalEligibilityChecker eligibility,
-                                            UserQueryService users) {
+                                            UserQueryService users, GuestConsultationAccess guestAccess,
+                                            CaseRepository cases) {
         this.reception = reception;
         this.queries = queries;
         this.photoCommands = photoCommands;
         this.photoQueries = photoQueries;
         this.eligibility = eligibility;
         this.users = users;
+        this.guestAccess = guestAccess;
+        this.cases = cases;
     }
 
     @PostMapping(value = "/{consultationId}/photo", consumes = "multipart/form-data")
@@ -145,17 +154,50 @@ public class ConsultationSubmissionController {
     @PostMapping(consumes = APPLICATION_JSON_VALUE)
     public ResponseEntity<ConsultationSubmissionResource> receive(
             @RequestBody ReceiveConsultationSubmissionResource resource,
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            Authentication authentication) {
         ReceiveConsultationSubmissionCommand command =
                 ReceiveConsultationSubmissionCommandFromResourceAssembler.toCommandFromResource(resource);
+        UUID owner = citizenId(authentication);
+        if (command.citizenUserId() != null && !command.citizenUserId().equals(owner)) {
+            throw new AccessDeniedException("Consultation owner must match the authenticated citizen");
+        }
+        command = command.withCitizenUserId(owner);
         requireMatchingIdempotencyKey(idempotencyKey, command.idempotencyKey());
         Reception result = reception.handle(command);
         ConsultationSubmissionResource body = new ConsultationSubmissionResource(
                 result.submission().getId(),
                 result.submission().getIdempotencyKey(),
-                result.submission().isHelpRequested());
+                result.submission().isHelpRequested(),
+                result.submission().getCitizenUserId() == null ? guestAccess.issue(result.submission().getId()) : null);
         HttpStatus status = result.created() ? HttpStatus.CREATED : HttpStatus.OK;
         return new ResponseEntity<>(body, status);
+    }
+
+    @GetMapping("/{consultationId}/tracking")
+    public TrackingResource tracking(@PathVariable UUID consultationId,
+            @RequestHeader(value = "X-Consultation-Token", required = false) String guestToken,
+            Authentication authentication) {
+        var submission = queries.handle(new GetConsultationSubmissionByIdQuery(consultationId));
+        if (submission.getCitizenUserId() == null) {
+            guestAccess.require(consultationId, guestToken);
+        } else if (!submission.getCitizenUserId().userId().equals(citizenId(authentication))) {
+            throw new NoSuchElementException("Consultation is not available");
+        }
+        var caseEntity = cases.findByConsultationSubmission_Id(consultationId).orElse(null);
+        return new TrackingResource(consultationId, caseEntity == null ? null : caseEntity.getId(),
+                caseEntity == null ? null : caseEntity.getStatus().name(),
+                caseEntity == null ? submission.getUpdatedAt() : caseEntity.getUpdatedAt());
+    }
+
+    public record TrackingResource(UUID consultationId, UUID caseId, String caseStatus, LocalDateTime updatedAt) {}
+
+    private UUID citizenId(Authentication authentication) {
+        if (authentication == null || authentication instanceof AnonymousAuthenticationToken
+                || !authentication.isAuthenticated()) return null;
+        boolean citizen = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_CITIZEN".equals(authority.getAuthority()));
+        return citizen ? UUID.fromString(authentication.getName()) : null;
     }
 
     private void requireMatchingIdempotencyKey(String header, UUID bodyKey) {

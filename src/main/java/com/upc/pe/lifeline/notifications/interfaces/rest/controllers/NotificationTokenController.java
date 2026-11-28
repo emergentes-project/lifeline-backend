@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestHeader;
+import com.upc.pe.lifeline.casemanagement.application.internal.security.GuestConsultationAccess;
 
 import java.util.UUID;
 
@@ -21,22 +23,39 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 @RequestMapping(value = "/api/v1/notification-tokens", consumes = APPLICATION_JSON_VALUE)
 public class NotificationTokenController {
     private final NotificationTokenCommandService notificationTokens;
+    private final GuestConsultationAccess guestAccess;
 
-    public NotificationTokenController(NotificationTokenCommandService notificationTokens) {
+    public NotificationTokenController(NotificationTokenCommandService notificationTokens,
+                                       GuestConsultationAccess guestAccess) {
         this.notificationTokens = notificationTokens;
+        this.guestAccess = guestAccess;
     }
 
     @PostMapping
     public ResponseEntity<Void> register(@RequestBody RegisterNotificationTokenResource resource,
+            @RequestHeader(value = "X-Consultation-Token", required = false) String guestToken,
                                          Authentication authentication) {
-        notificationTokens.register(resource.token(), resource.consultationId(), citizenUserId(authentication));
+        UUID citizen = citizenUserId(authentication);
+        if (citizen == null) {
+            if (resource.consultationId() == null) throw new IllegalArgumentException("Consultation is required");
+            guestAccess.require(resource.consultationId(), guestToken);
+        }
+        notificationTokens.register(resource.token(), resource.consultationId(), citizen);
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping
     public ResponseEntity<Void> unregister(@RequestBody UnregisterNotificationTokenResource resource,
+            @RequestHeader(value = "X-Consultation-Token", required = false) String guestToken,
                                            Authentication authentication) {
-        notificationTokens.unregister(resource.token(), requireCitizen(authentication));
+        UUID citizen = citizenUserId(authentication);
+        if (citizen != null) {
+            notificationTokens.unregister(resource.token(), citizen);
+        } else {
+            if (resource.consultationId() == null) throw new org.springframework.security.authentication.InsufficientAuthenticationException("Consultation access is required");
+            guestAccess.require(resource.consultationId(), guestToken);
+            notificationTokens.unregisterGuest(resource.token(), resource.consultationId());
+        }
         return ResponseEntity.noContent().build();
     }
 

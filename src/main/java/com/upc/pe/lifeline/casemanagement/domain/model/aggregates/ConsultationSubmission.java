@@ -44,6 +44,9 @@ public class ConsultationSubmission extends AuditableAbstractAggregateRoot<Consu
     @Column(nullable = false, unique = true)
     private UUID idempotencyKey;
 
+    @Column(length = 64)
+    private String requestFingerprint;
+
     @OneToOne(mappedBy = "consultationSubmission", fetch = FetchType.LAZY,
             cascade = CascadeType.ALL, orphanRemoval = true)
     private Patient patient;

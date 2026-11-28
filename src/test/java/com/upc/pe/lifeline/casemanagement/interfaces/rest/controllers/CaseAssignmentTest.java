@@ -28,6 +28,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -178,6 +179,35 @@ class CaseAssignmentTest {
         entityManager.flush();
         entityManager.clear();
         assertThat(cases.findById(caseEntity.getId()).orElseThrow().getStatus()).isEqualTo(CaseStatus.ASSIGNED);
+    }
+
+    @Test
+    void pagedAssignmentFiltersIgnoreReleasedHistoricalAssignments() throws Exception {
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        UUID id = availableCase().getId();
+        mvc.perform(post("/api/v1/cases/{id}/assign", id)
+                .header(HttpHeaders.AUTHORIZATION, token(first, "MEDICAL_PROFESSIONAL")))
+                .andExpect(status().isOk());
+        mvc.perform(patch("/api/v1/cases/{id}/status", id)
+                .header(HttpHeaders.AUTHORIZATION, token(first, "MEDICAL_PROFESSIONAL"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"newStatus\":\"AVAILABLE\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/cases/{id}/assign", id)
+                .header(HttpHeaders.AUTHORIZATION, token(second, "MEDICAL_PROFESSIONAL")))
+                .andExpect(status().isOk());
+        entityManager.flush();
+        entityManager.clear();
+        mvc.perform(get("/api/v1/cases/paged").param("assignmentRelation", "ASSIGNED_TO_ME")
+                .header(HttpHeaders.AUTHORIZATION, token(first, "MEDICAL_PROFESSIONAL")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get("/api/v1/cases/paged").param("assignmentRelation", "NOT_ASSIGNED_TO_ME")
+                .header(HttpHeaders.AUTHORIZATION, token(first, "MEDICAL_PROFESSIONAL")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get("/api/v1/cases/paged").param("assignmentRelation", "ASSIGNED_TO_ME")
+                .header(HttpHeaders.AUTHORIZATION, token(second, "MEDICAL_PROFESSIONAL")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(id.toString()));
     }
 
     private Case availableCase() {

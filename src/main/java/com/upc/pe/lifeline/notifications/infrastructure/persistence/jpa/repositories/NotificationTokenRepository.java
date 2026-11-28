@@ -8,7 +8,15 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface NotificationTokenRepository extends JpaRepository<NotificationToken, UUID> {
-    Optional<NotificationToken> findByToken(String token);
+    Optional<NotificationToken> findFirstByTokenOrderByUpdatedAtDesc(String token);
+
+    default Optional<NotificationToken> findByToken(String token) {
+        return findFirstByTokenOrderByUpdatedAtDesc(token);
+    }
+
+    Optional<NotificationToken> findByTokenAndScope(String token, String scope);
+
+    List<NotificationToken> findAllByToken(String token);
 
     List<NotificationToken> findByUserId(UUID userId);
 

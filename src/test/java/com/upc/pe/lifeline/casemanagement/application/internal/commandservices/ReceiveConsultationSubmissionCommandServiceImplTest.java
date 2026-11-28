@@ -88,7 +88,7 @@ class ReceiveConsultationSubmissionCommandServiceImplTest {
         ReceiveConsultationSubmissionCommand first = command(true, mobileId, key, "primera");
         Reception created = service.handle(first);
 
-        Reception replay = service.handle(command(true, UUID.randomUUID(), key, "segunda"));
+        Reception replay = service.handle(first);
 
         assertThat(replay.created()).isFalse();
         assertThat(replay.submission().getId()).isEqualTo(created.submission().getId());
@@ -102,10 +102,9 @@ class ReceiveConsultationSubmissionCommandServiceImplTest {
         UUID key = UUID.randomUUID();
         Reception created = service.handle(command(false, UUID.randomUUID(), key, "sin ayuda"));
 
-        Reception replay = service.handle(command(true, UUID.randomUUID(), key, "ahora si"));
-
-        assertThat(replay.created()).isFalse();
-        assertThat(replay.submission().isHelpRequested()).isFalse();
+        assertThatThrownBy(() -> service.handle(command(true, UUID.randomUUID(), key, "ahora si")))
+                .isInstanceOf(com.upc.pe.lifeline.casemanagement.domain.exceptions.CaseConflictException.class);
+        assertThat(submissions.findById(created.submission().getId()).orElseThrow().isHelpRequested()).isFalse();
         assertThat(eventsFor(created.submission().getId())).isEmpty();
     }
 

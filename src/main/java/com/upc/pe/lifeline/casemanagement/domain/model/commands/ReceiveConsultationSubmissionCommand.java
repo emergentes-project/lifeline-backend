@@ -13,6 +13,11 @@ public record ReceiveConsultationSubmissionCommand(UUID mobileConsultationId, UU
                                                    LocalDateTime consultationRecordedAt,
                                                    UUID idempotencyKey,
                                                    String requesterPhone) {
+    public ReceiveConsultationSubmissionCommand withCitizenUserId(UUID userId) {
+        return new ReceiveConsultationSubmissionCommand(mobileConsultationId, userId, inputText, helpRequested,
+                patient, answer, consultationRecordedAt, idempotencyKey, requesterPhone);
+    }
+
     public ReceiveConsultationSubmissionCommand(UUID mobileConsultationId, UUID citizenUserId,
                                                 String inputText, boolean helpRequested, PatientData patient,
                                                 AnswerData answer, LocalDateTime consultationRecordedAt,

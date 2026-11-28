@@ -60,7 +60,7 @@ public class OutboxPublisher {
             LOGGER.warn("Outbox event {} was not published", id);
             try {
                 claims.recordFailure(id, LocalDateTime.now(ZoneOffset.UTC),
-                        properties.publishDelay(), properties.maxAttempts());
+                        properties.publishDelay(), properties.maxAttempts(), exception.getClass().getSimpleName());
             } catch (RuntimeException failure) {
                 LOGGER.warn("Outbox event {} could not be marked for retry", id);
             }

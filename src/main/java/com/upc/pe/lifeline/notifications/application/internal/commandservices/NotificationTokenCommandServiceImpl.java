@@ -37,6 +37,10 @@ public class NotificationTokenCommandServiceImpl implements NotificationTokenCom
             if (consultationId != null) {
                 requireOwnedBy(consultationId, citizenUserId);
             }
+            tokens.findAllByToken(token).stream()
+                    .filter(stored -> !citizenUserId.equals(stored.getUserId()))
+                    .forEach(tokens::delete);
+            tokens.flush();
             store(token, citizenUserId, null);
             return;
         }
@@ -60,14 +64,26 @@ public class NotificationTokenCommandServiceImpl implements NotificationTokenCom
         if (token.isEmpty() || token.length() > 255) {
             throw new IllegalArgumentException("Notification token is required");
         }
-        NotificationToken stored = tokens.findByToken(token).orElse(null);
+        NotificationToken stored = tokens.findByTokenAndScope(token, "citizen:" + citizenUserId).orElse(null);
         if (stored == null) {
+            if (!tokens.findAllByToken(token).isEmpty()) {
+                throw new AccessDeniedException("You do not have permission to access this resource");
+            }
             return;
         }
         if (!citizenUserId.equals(stored.getUserId())) {
             throw new AccessDeniedException("You do not have permission to access this resource");
         }
         tokens.delete(stored);
+    }
+
+    @Override
+    @Transactional
+    public void unregisterGuest(String rawToken, UUID consultationId) {
+        if (rawToken == null || rawToken.isBlank() || consultationId == null) {
+            throw new IllegalArgumentException("Token and consultation are required");
+        }
+        tokens.findByTokenAndScope(rawToken.trim(), "guest:" + consultationId).ifPresent(tokens::delete);
     }
 
     private void requireOwnedBy(UUID consultationId, UUID citizenUserId) {
@@ -85,7 +101,8 @@ public class NotificationTokenCommandServiceImpl implements NotificationTokenCom
 
     private void store(String token, UUID userId, UUID consultationId) {
         LocalDateTime updatedAt = LocalDateTime.now(ZoneOffset.UTC);
-        NotificationToken stored = tokens.findByToken(token)
+        String scope = userId != null ? "citizen:" + userId : "guest:" + consultationId;
+        NotificationToken stored = tokens.findByTokenAndScope(token, scope)
                 .orElseGet(() -> new NotificationToken(token, userId, consultationId, updatedAt));
         stored.replaceOwner(userId, consultationId, updatedAt);
         tokens.save(stored);

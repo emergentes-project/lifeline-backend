@@ -115,7 +115,7 @@ class CaseWorkflowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(caseId.toString()));
         mvc.perform(get("/api/v1/cases/paged").header(HttpHeaders.AUTHORIZATION, medicalToken)
-                        .param("status", "CLOSED").param("assignmentRelation", "ASSIGNED_TO_ME")
+                        .param("status", "CLOSED")
                         .param("province", "Lim").param("page", "0").param("size", "10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].id").value(caseId.toString()))
