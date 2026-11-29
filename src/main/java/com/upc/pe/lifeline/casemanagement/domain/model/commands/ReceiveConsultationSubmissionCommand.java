@@ -45,14 +45,19 @@ public record ReceiveConsultationSubmissionCommand(UUID mobileConsultationId, UU
 
     public record PatientData(String name, Integer ageYears, String locationDescription,
                               String province, BigDecimal latitude, BigDecimal longitude,
-                              String phone) {
+                              String phone, String allergies, String bloodType,
+                              List<Map<String, Object>> familyContacts) {
         public PatientData(String name, Integer ageYears, String locationDescription,
                            String province, BigDecimal latitude, BigDecimal longitude) {
-            this(name, ageYears, locationDescription, province, latitude, longitude, null);
+            this(name, ageYears, locationDescription, province, latitude, longitude,
+                    null, null, null, List.of());
         }
 
         public PatientData {
             phone = normalizePhone(phone);
+            allergies = allergies == null || allergies.isBlank() ? null : allergies.strip();
+            bloodType = normalizeBloodType(bloodType);
+            familyContacts = familyContacts == null ? List.of() : List.copyOf(familyContacts);
         }
 
         private static String normalizePhone(String phone) {
@@ -64,6 +69,17 @@ public record ReceiveConsultationSubmissionCommand(UUID mobileConsultationId, UU
                 throw new IllegalArgumentException("Patient phone must not exceed 30 characters");
             }
             return trimmed;
+        }
+
+        private static String normalizeBloodType(String bloodType) {
+            if (bloodType == null || bloodType.isBlank()) {
+                return null;
+            }
+            String value = bloodType.strip().toUpperCase();
+            if (!value.matches("A[+-]|B[+-]|AB[+-]|O[+-]")) {
+                throw new IllegalArgumentException("Patient blood type is invalid");
+            }
+            return value;
         }
     }
 

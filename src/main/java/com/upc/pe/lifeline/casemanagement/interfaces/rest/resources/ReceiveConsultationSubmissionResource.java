@@ -15,7 +15,8 @@ public record ReceiveConsultationSubmissionResource(UUID mobileConsultationId, U
                                                     String requesterPhone) {
     public record PatientResource(String name, Integer ageYears, String locationDescription,
                                   String province, BigDecimal latitude, BigDecimal longitude,
-                                  String phone) {
+                                  String phone, String allergies, String bloodType,
+                                  List<Map<String, Object>> familyContacts) {
     }
 
     public record AnswerResource(String guidanceText, String guidanceStatus,

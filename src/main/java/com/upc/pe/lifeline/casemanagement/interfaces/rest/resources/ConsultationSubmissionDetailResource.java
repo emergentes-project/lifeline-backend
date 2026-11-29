@@ -12,7 +12,9 @@ public record ConsultationSubmissionDetailResource(UUID id, UUID mobileConsultat
                                                    PatientResource patient, AnswerResource answer,
                                                    String requesterPhone) {
     public record PatientResource(String name, Integer ageYears, String locationDescription,
-                                  String province, BigDecimal latitude, BigDecimal longitude) {
+                                  String province, BigDecimal latitude, BigDecimal longitude,
+                                  String allergies, String bloodType,
+                                  List<Map<String, Object>> familyContacts) {
     }
 
     public record AnswerResource(String guidanceText, String guidanceStatus, String preliminaryPriority,

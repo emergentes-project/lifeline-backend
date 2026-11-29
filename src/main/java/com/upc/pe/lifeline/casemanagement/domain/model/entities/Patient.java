@@ -5,8 +5,13 @@ import com.upc.pe.lifeline.shared.domain.model.entities.AuditableModel;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 @Getter
 @Setter
@@ -37,11 +42,30 @@ public class Patient extends AuditableModel {
     @Column(length = 30)
     private String phone;
 
+    @Column(columnDefinition = "text")
+    private String allergies;
+
+    @Column(length = 3)
+    private String bloodType;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private List<Map<String, Object>> familyContacts = new ArrayList<>();
+
     public Patient() {}
 
     public Patient(ConsultationSubmission consultationSubmission, String name,
                    Integer ageYears, String locationDescription, String province,
                    BigDecimal latitude, BigDecimal longitude, String phone) {
+        this(consultationSubmission, name, ageYears, locationDescription, province,
+                latitude, longitude, phone, null, null, List.of());
+    }
+
+    public Patient(ConsultationSubmission consultationSubmission, String name,
+                   Integer ageYears, String locationDescription, String province,
+                   BigDecimal latitude, BigDecimal longitude, String phone,
+                   String allergies, String bloodType,
+                   List<Map<String, Object>> familyContacts) {
         this.consultationSubmission = consultationSubmission;
         this.name = name;
         this.ageYears = ageYears;
@@ -50,6 +74,10 @@ public class Patient extends AuditableModel {
         this.latitude = latitude;
         this.longitude = longitude;
         this.phone = normalizePhone(phone);
+        this.allergies = allergies == null || allergies.isBlank() ? null : allergies.strip();
+        this.bloodType = normalizeBloodType(bloodType);
+        this.familyContacts = familyContacts == null
+                ? new ArrayList<>() : new ArrayList<>(familyContacts);
     }
 
     private static String normalizePhone(String phone) {
@@ -61,5 +89,16 @@ public class Patient extends AuditableModel {
             throw new IllegalArgumentException("Patient phone must not exceed 30 characters");
         }
         return trimmed;
+    }
+
+    private static String normalizeBloodType(String bloodType) {
+        if (bloodType == null || bloodType.isBlank()) {
+            return null;
+        }
+        String value = bloodType.strip().toUpperCase();
+        if (!value.matches("A[+-]|B[+-]|AB[+-]|O[+-]")) {
+            throw new IllegalArgumentException("Patient blood type is invalid");
+        }
+        return value;
     }
 }
