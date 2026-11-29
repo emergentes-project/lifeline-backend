@@ -37,19 +37,19 @@ class MedicalProfileVerificationListenerTest {
 
     @Test
     void approvesAUniqueLicenseWithTheRequiredStructureAfterRegistration() {
-        var user = register("a3480045365123");
+        var user = register("012345");
         MedicalProfile profile = medicalProfileRepository.findByUser_Id(user.getId()).orElseThrow();
 
-        assertThat(profile.getProfessionalLicenseNumber()).isEqualTo("A3480045365123");
+        assertThat(profile.getProfessionalLicenseNumber()).isEqualTo("012345");
         assertThat(profile.getVerificationStatus()).isEqualTo("APPROVED");
         assertThat(profile.getVerifiedAt()).isNotNull();
     }
 
     @Test
     void rejectsDuplicateAndMalformedLicensesWithoutRejectingRegistration() {
-        var first = register("B3480045365123");
-        var duplicate = register("B3480045365123");
-        var malformed = register("CMP-TEST-001");
+        var first = register("CMP-123456");
+        var duplicate = register("CMP-123456");
+        var malformed = register("CMP");
         verificationService.verify(first.getId());
 
         assertThat(medicalProfileRepository.findByUser_Id(first.getId()).orElseThrow().getVerificationStatus())
