@@ -3,10 +3,13 @@ package com.upc.pe.lifeline.casemanagement.interfaces.rest.controllers;
 import com.jayway.jsonpath.JsonPath;
 import com.upc.pe.lifeline.casemanagement.infrastructure.persistence.jpa.repositories.ConsultationSubmissionRepository;
 import com.upc.pe.lifeline.casemanagement.infrastructure.persistence.jpa.repositories.OutboxEventRepository;
+import com.upc.pe.lifeline.shared.domain.model.valueobjects.UserId;
+import com.upc.pe.lifeline.shared.infrastructure.security.JwtService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +42,47 @@ class ConsultationSubmissionControllerTest {
 
     @Autowired
     private OutboxEventRepository events;
+
+    @Autowired
+    private JwtService jwtService;
+
+    @Test
+    void authenticatedCitizenIdentityComesFromTheTokenAndIgnoresTheBody() throws Exception {
+        UUID authenticatedCitizen = UUID.randomUUID();
+        UUID forgedCitizen = UUID.randomUUID();
+        UUID key = UUID.randomUUID();
+        String body = """
+                {"mobileConsultationId":"%s","citizenUserId":"%s","inputText":"Ayuda",
+                 "helpRequested":true,"consultationRecordedAt":"2026-10-27T18:00:00",
+                 "idempotencyKey":"%s"}
+                """.formatted(UUID.randomUUID(), forgedCitizen, key);
+
+        mvc.perform(post("/api/v1/consultation-submissions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(
+                                new UserId(authenticatedCitizen), "CITIZEN"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated());
+
+        assertThat(submissions.findByIdempotencyKey(key).orElseThrow()
+                .getCitizenUserId().userId()).isEqualTo(authenticatedCitizen);
+    }
+
+    @Test
+    void guestCannotClaimACitizenIdentityInTheBody() throws Exception {
+        UUID key = UUID.randomUUID();
+        String body = """
+                {"mobileConsultationId":"%s","citizenUserId":"%s","inputText":"Ayuda",
+                 "helpRequested":true,"consultationRecordedAt":"2026-10-27T18:00:00",
+                 "idempotencyKey":"%s"}
+                """.formatted(UUID.randomUUID(), UUID.randomUUID(), key);
+
+        mvc.perform(post("/api/v1/consultation-submissions")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated());
+
+        assertThat(submissions.findByIdempotencyKey(key).orElseThrow()
+                .getCitizenUserId()).isNull();
+    }
 
     @Test
     void receptionStoresRequesterPhoneForGuest() throws Exception {
@@ -125,7 +169,7 @@ class ConsultationSubmissionControllerTest {
     void patientPhoneIsStoredWithoutSurroundingSpaces() throws Exception {
         UUID key = UUID.randomUUID();
         String body = """
-                {"mobileConsultationId":"%s","inputText":"dolor","helpRequested":false,"consultationRecordedAt":"2026-10-27T18:00:00","idempotencyKey":"%s","patient":{"name":"Ana","phone":"  +51987654321  "}}
+                {"mobileConsultationId":"%s","inputText":"dolor","helpRequested":false,"consultationRecordedAt":"2026-10-27T18:00:00","idempotencyKey":"%s","patient":{"name":"Ana","phone":"  +51987654321  ","allergies":"penicilina","bloodType":"O+","familyContacts":[{"name":"Luis","phone":"999111222","relationship":"padre"}]}}
                 """.formatted(UUID.randomUUID(), key);
 
         String created = mvc.perform(post("/api/v1/consultation-submissions")
@@ -137,6 +181,12 @@ class ConsultationSubmissionControllerTest {
 
         var stored = submissions.findById(consultationId).orElseThrow();
         assertThat(stored.getPatient().getPhone()).isEqualTo("+51987654321");
+        assertThat(stored.getPatient().getAllergies()).isEqualTo("penicilina");
+        assertThat(stored.getPatient().getBloodType()).isEqualTo("O+");
+        assertThat(stored.getPatient().getFamilyContacts()).singleElement()
+                .satisfies(contact -> assertThat(contact)
+                        .containsEntry("name", "Luis")
+                        .containsEntry("relationship", "padre"));
         assertThat(stored.getRequesterPhone()).isEqualTo("+51987654321");
     }
 

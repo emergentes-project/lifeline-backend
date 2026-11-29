@@ -35,6 +35,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -157,12 +158,8 @@ public class ConsultationSubmissionController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             Authentication authentication) {
         ReceiveConsultationSubmissionCommand command =
-                ReceiveConsultationSubmissionCommandFromResourceAssembler.toCommandFromResource(resource);
-        UUID owner = citizenId(authentication);
-        if (command.citizenUserId() != null && !command.citizenUserId().equals(owner)) {
-            throw new AccessDeniedException("Consultation owner must match the authenticated citizen");
-        }
-        command = command.withCitizenUserId(owner);
+                ReceiveConsultationSubmissionCommandFromResourceAssembler.toCommandFromResource(
+                        resource, authenticatedCitizenId(authentication));
         requireMatchingIdempotencyKey(idempotencyKey, command.idempotencyKey());
         Reception result = reception.handle(command);
         ConsultationSubmissionResource body = new ConsultationSubmissionResource(
@@ -198,6 +195,19 @@ public class ConsultationSubmissionController {
         boolean citizen = authentication.getAuthorities().stream()
                 .anyMatch(authority -> "ROLE_CITIZEN".equals(authority.getAuthority()));
         return citizen ? UUID.fromString(authentication.getName()) : null;
+    }
+
+    private UUID authenticatedCitizenId(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            return null;
+        }
+        boolean citizen = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_CITIZEN".equals(authority.getAuthority()));
+        if (!citizen) {
+            throw new AccessDeniedException("Only citizens can submit an authenticated consultation");
+        }
+        return UUID.fromString(authentication.getName());
     }
 
     private void requireMatchingIdempotencyKey(String header, UUID bodyKey) {
