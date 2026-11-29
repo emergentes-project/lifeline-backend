@@ -47,7 +47,7 @@ class ConsultationSubmissionControllerTest {
     private JwtService jwtService;
 
     @Test
-    void authenticatedCitizenIdentityComesFromTheTokenAndIgnoresTheBody() throws Exception {
+    void authenticatedCitizenRejectsForgedBodyIdentity() throws Exception {
         UUID authenticatedCitizen = UUID.randomUUID();
         UUID forgedCitizen = UUID.randomUUID();
         UUID key = UUID.randomUUID();
@@ -61,10 +61,9 @@ class ConsultationSubmissionControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken(
                                 new UserId(authenticatedCitizen), "CITIZEN"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated());
+                .andExpect(status().isForbidden());
 
-        assertThat(submissions.findByIdempotencyKey(key).orElseThrow()
-                .getCitizenUserId().userId()).isEqualTo(authenticatedCitizen);
+        assertThat(submissions.findByIdempotencyKey(key)).isEmpty();
     }
 
     @Test
@@ -78,10 +77,9 @@ class ConsultationSubmissionControllerTest {
 
         mvc.perform(post("/api/v1/consultation-submissions")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated());
+                .andExpect(status().isForbidden());
 
-        assertThat(submissions.findByIdempotencyKey(key).orElseThrow()
-                .getCitizenUserId()).isNull();
+        assertThat(submissions.findByIdempotencyKey(key)).isEmpty();
     }
 
     @Test

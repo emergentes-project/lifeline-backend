@@ -158,8 +158,12 @@ public class ConsultationSubmissionController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             Authentication authentication) {
         ReceiveConsultationSubmissionCommand command =
-                ReceiveConsultationSubmissionCommandFromResourceAssembler.toCommandFromResource(
-                        resource, authenticatedCitizenId(authentication));
+                ReceiveConsultationSubmissionCommandFromResourceAssembler.toCommandFromResource(resource);
+        UUID owner = authenticatedCitizenId(authentication);
+        if (command.citizenUserId() != null && !command.citizenUserId().equals(owner)) {
+            throw new AccessDeniedException("Consultation owner must match the authenticated citizen");
+        }
+        command = command.withCitizenUserId(owner);
         requireMatchingIdempotencyKey(idempotencyKey, command.idempotencyKey());
         Reception result = reception.handle(command);
         ConsultationSubmissionResource body = new ConsultationSubmissionResource(
