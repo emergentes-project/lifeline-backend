@@ -1,6 +1,5 @@
 package com.upc.pe.lifeline.iam.application.internal.eventhandlers;
 
-import com.upc.pe.lifeline.iam.application.internal.commandservices.MedicalProfileVerificationService;
 import com.upc.pe.lifeline.iam.domain.model.aggregates.MedicalProfile;
 import com.upc.pe.lifeline.iam.domain.model.aggregates.User;
 import com.upc.pe.lifeline.iam.domain.model.commands.RegisterMedicalProfessionalCommand;
@@ -32,13 +31,10 @@ class MedicalProfileVerificationListenerTest {
     @Autowired
     private MedicalProfileRepository medicalProfileRepository;
 
-    @Autowired
-    private MedicalProfileVerificationService verificationService;
-
     @Test
     void approvesAUniqueLicenseWithTheRequiredStructureAfterRegistration() {
         var user = register("012345");
-        MedicalProfile profile = medicalProfileRepository.findByUser_Id(user.getId()).orElseThrow();
+        MedicalProfile profile = awaitStatus(user.getId(), "APPROVED");
 
         assertThat(profile.getProfessionalLicenseNumber()).isEqualTo("012345");
         assertThat(profile.getVerificationStatus()).isEqualTo("APPROVED");
@@ -48,21 +44,36 @@ class MedicalProfileVerificationListenerTest {
     @Test
     void rejectsDuplicateAndMalformedLicensesWithoutRejectingRegistration() {
         var first = register("CMP-123456");
+        awaitStatus(first.getId(), "APPROVED");
         var duplicate = register("CMP-123456");
         var malformed = register("CMP");
-        verificationService.verify(first.getId());
 
-        assertThat(medicalProfileRepository.findByUser_Id(first.getId()).orElseThrow().getVerificationStatus())
-                .isEqualTo("APPROVED");
-        assertThat(medicalProfileRepository.findByUser_Id(duplicate.getId()).orElseThrow().getVerificationStatus())
-                .isEqualTo("REJECTED");
-        assertThat(medicalProfileRepository.findByUser_Id(malformed.getId()).orElseThrow().getVerificationStatus())
-                .isEqualTo("REJECTED");
+        assertThat(awaitStatus(first.getId(), "APPROVED").getVerificationStatus()).isEqualTo("APPROVED");
+        assertThat(awaitStatus(duplicate.getId(), "REJECTED").getVerificationStatus()).isEqualTo("REJECTED");
+        assertThat(awaitStatus(malformed.getId(), "REJECTED").getVerificationStatus()).isEqualTo("REJECTED");
     }
 
     private User register(String licenseNumber) {
         return userCommandService.handle(new RegisterMedicalProfessionalCommand(
                 UUID.randomUUID() + "@example.com", "ClaveSegura123!", "Luis", "Ruiz", null,
                 "DOCTOR", licenseNumber, null));
+    }
+
+    private MedicalProfile awaitStatus(UUID userId, String expectedStatus) {
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        MedicalProfile profile;
+        do {
+            profile = medicalProfileRepository.findByUser_Id(userId).orElseThrow();
+            if (expectedStatus.equals(profile.getVerificationStatus())) {
+                return profile;
+            }
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("Interrupted while waiting for medical verification", exception);
+            }
+        } while (System.nanoTime() < deadline);
+        throw new AssertionError("Medical profile did not reach status " + expectedStatus);
     }
 }

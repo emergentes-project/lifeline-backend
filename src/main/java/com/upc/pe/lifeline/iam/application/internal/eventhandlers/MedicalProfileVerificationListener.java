@@ -5,6 +5,7 @@ import com.upc.pe.lifeline.iam.domain.model.events.MedicalProfessionalRegistered
 import com.upc.pe.lifeline.iam.domain.model.events.MedicalProfessionalLicenseUpdatedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -21,6 +22,7 @@ public class MedicalProfileVerificationListener {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Async("medicalProfileVerificationExecutor")
     public void on(MedicalProfessionalRegisteredEvent event) {
         verify(event.userId());
     }
@@ -32,7 +34,9 @@ public class MedicalProfileVerificationListener {
 
     private void verify(UUID userId) {
         try {
+            LOGGER.info("Medical profile verification started for user {}", userId);
             verificationService.verify(userId);
+            LOGGER.info("Medical profile verification completed for user {}", userId);
         } catch (RuntimeException exception) {
             LOGGER.error("Medical profile verification failed for user {}", userId, exception);
         }

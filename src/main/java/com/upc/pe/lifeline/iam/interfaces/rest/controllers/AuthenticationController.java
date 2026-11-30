@@ -18,6 +18,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -35,6 +37,7 @@ import java.util.UUID;
 @RequestMapping(value = "/api/v1/authentication", produces = APPLICATION_JSON_VALUE)
 @Tag(name = "Authentication", description = "Citizen and medical professional registration and sign in")
 public class AuthenticationController {
+    private static final Logger LOGGER = LoggerFactory.getLogger(AuthenticationController.class);
     private final UserCommandService userCommandService;
     private final AccessTokenIssuer accessTokenIssuer;
 
@@ -64,10 +67,14 @@ public class AuthenticationController {
             @ApiResponse(responseCode = "409", description = "Email already registered")})
     public ResponseEntity<UserResource> registerMedicalProfessional(
             @RequestBody RegisterMedicalProfessionalResource resource) {
+        long startedAt = System.nanoTime();
+        LOGGER.info("Medical professional registration started");
         var registerMedicalProfessionalCommand =
                 RegisterMedicalProfessionalCommandFromResourceAssembler.toCommandFromResource(resource);
         var user = userCommandService.handle(registerMedicalProfessionalCommand);
         var userResource = UserResourceFromEntityAssembler.toResourceFromEntity(user);
+        LOGGER.info("Medical professional registration completed in {} ms",
+                (System.nanoTime() - startedAt) / 1_000_000);
         return new ResponseEntity<>(userResource, HttpStatus.CREATED);
     }
 

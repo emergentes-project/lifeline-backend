@@ -100,6 +100,7 @@ class ProfileUpdateIntegrationTest {
         User professional = userCommandService.handle(new RegisterMedicalProfessionalCommand(
                 UUID.randomUUID() + "@example.com", "secret", "Second", "Doctor", null,
                 "DOCTOR", "234567", null));
+        awaitStatus(professional.getId(), "APPROVED");
         String token = token(professional, "MEDICAL_PROFESSIONAL");
         var original = medicalProfileRepository.findByUser_Id(professional.getId()).orElseThrow();
         assertThat(original.getVerificationStatus()).isEqualTo("APPROVED");
@@ -154,5 +155,22 @@ class ProfileUpdateIntegrationTest {
 
     private String token(User user, String role) {
         return "Bearer " + jwtService.generateToken(new UserId(user.getId()), role);
+    }
+
+    private void awaitStatus(UUID userId, String expectedStatus) {
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        do {
+            var profile = medicalProfileRepository.findByUser_Id(userId).orElseThrow();
+            if (expectedStatus.equals(profile.getVerificationStatus())) {
+                return;
+            }
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("Interrupted while waiting for medical verification", exception);
+            }
+        } while (System.nanoTime() < deadline);
+        throw new AssertionError("Medical profile did not reach status " + expectedStatus);
     }
 }
