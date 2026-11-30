@@ -47,7 +47,6 @@ services:
       CLOUDINARY_API_SECRET: fixture
       LIFELINE_OUTBOX_PUBLISH_DELAY: 1s
       LIFELINE_OUTBOX_MAX_ATTEMPTS: "3"
-      LIFELINE_NOTIFICATIONS_FIREBASE_ENABLED: "false"
     depends_on:
       postgres: {condition: service_healthy}
       broker: {condition: service_started}

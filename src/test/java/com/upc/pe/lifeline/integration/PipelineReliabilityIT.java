@@ -34,6 +34,7 @@ class PipelineReliabilityIT {
     static final String BROKER = "tcp://localhost:62617?sslEnabled=true&verifyHost=true&initialConnectAttempts=1&reconnectAttempts=0&callTimeout=3000";
 
     @BeforeAll static void ready() throws Exception {
+        compose("up", "-d", "worker");
         System.setProperty("javax.net.ssl.trustStore", ROOT.resolve(".state/trust.p12").toString());
         System.setProperty("javax.net.ssl.trustStorePassword", "1".repeat(64));
         System.setProperty("javax.net.ssl.trustStoreType", "PKCS12");
@@ -46,7 +47,7 @@ class PipelineReliabilityIT {
             catch (Exception exception) { return false; }
         });
         try (var db = database(); var sql = db.createStatement()) {
-            for (String name : List.of("20261127_outbox_recovery.sql", "20261127_notification_scopes.sql")) {
+            for (String name : List.of("20261127_outbox_recovery.sql")) {
                 sql.execute(Files.readString(Path.of("database/manual").resolve(name)));
             }
         }

@@ -6,7 +6,6 @@
 - La identidad ciudadana procede del JWT. Un cliente no puede indicar el identificador de otra persona para apropiarse de una consulta.
 - El recibo de una consulta invitada incorpora `guestAccessToken`. Guardarlo junto al recibo; no es un token de inicio de sesión y no debe ir en logs ni URLs.
 - `GET /api/v1/consultation-submissions/{id}/tracking`: ciudadano con su JWT o invitado con `X-Consultation-Token`. Devuelve identificadores, estado y fecha de actualización; no expone el expediente clínico. Sin caso todavía, `caseId` y `caseStatus` son nulos. El token invitado vence a los 30 días por defecto y puede renovarse repitiendo la recepción original.
-- El registro y la baja de tokens push invitados requieren esa misma prueba de acceso. Un teléfono puede seguir varias consultas invitadas. El cambio a una cuenta limpia las asociaciones anteriores de ese token.
 
 ## Envío y atención son estados diferentes
 
@@ -31,20 +30,21 @@ Rutas restringidas a `ROLE_SERVICE`; nunca incluir un token de servicio en la ap
 
 Para un evento ya publicado que acabó en la cola de errores, usar el procedimiento del broker. No crear otra consulta ni otro evento para recuperarlo.
 
-## Push
+## Avisos locales y retirada del servicio de mensajería
 
-Activación real: `LIFELINE_NOTIFICATIONS_FIREBASE_ENABLED=true` y `FIREBASE_CREDENTIALS` con el JSON privado de una cuenta de servicio autorizada del proyecto correspondiente al APK. Guardar el JSON en la configuración privada de Azure, nunca en Git.
+La aplicación móvil genera avisos locales de pendiente y recepción confirmada. El backend confirma la recepción y expone el seguimiento autorizado mediante sus contratos existentes.
 
-Sin proveedor configurado, los avisos permanecen pendientes y no se marcan como enviados ni consumen intentos. La aceptación por FCM no prueba que el teléfono haya mostrado el aviso. Los reintentos de una entrega parcialmente aceptada pueden repetir un aviso en otro dispositivo; no se garantiza entrega exactamente una vez. El estado confirmado se obtiene siempre de la API.
+Esta revisión retira el SDK de Firebase Admin, el registro de tokens, el planificador de envíos y el listener destinado a generar avisos FCM. Las tablas históricas de tokens y entregas pueden permanecer en PostgreSQL. Su eliminación queda fuera de esta revisión y no se requiere una migración destructiva.
+
+Las variables FIREBASE_CREDENTIALS y LIFELINE_NOTIFICATIONS_FIREBASE_ENABLED de Azure quedan pendientes de retirada durante un cambio autorizado de configuración. El JAR de esta revisión no las consulta. Retirarlas del servicio desplegado anterior deshabilitaría sus avisos y reiniciaría el App Service. Antes de aplicarlo se debe revisar el estado de ambas instancias y validar un destino disponible en el gateway.
 
 ## Migraciones y despliegue
 
 Detener el worker anterior y la API, aplicar en PostgreSQL con `ON_ERROR_STOP=1`:
 
 1. `database/manual/20261127_outbox_recovery.sql`.
-2. `database/manual/20261127_notification_scopes.sql`.
 
-Son migraciones aditivas y transaccionales. La segunda exige que la API antigua esté detenida porque las altas nuevas deben completar `scope`. Conservar respaldo del artefacto y la configuración. Un rollback a una versión antigua requiere revisar esa restricción antes de reabrir escrituras.
+La migración del outbox es aditiva y transaccional. El archivo histórico de scopes de notificaciones corresponde a versiones anteriores. Esta retirada no requiere ejecutarlo ni modificar sus tablas. Conservar el artefacto y la configuración de la versión desplegada para revisar la transición.
 
 Desplegar el JAR, configurar la URL TLS del broker, iniciar la API y esperar su disponibilidad antes de iniciar el worker. En Azure el arranque observado puede tardar varios minutos; no reiniciar repetidamente durante el calentamiento.
 

@@ -51,8 +51,6 @@ public class SecurityConfiguration {
                                 "/api/v1/authentication/sign-up/medical-professionals",
                                 "/api/v1/consultation-submissions",
                                 "/api/v1/consultation-submissions/{consultationId}/photo").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/notification-tokens").permitAll()
-                        .requestMatchers(HttpMethod.DELETE, "/api/v1/notification-tokens").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/roles").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/consultation-submissions/{consultationId}/tracking").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/consultation-submissions/{consultationId}/photo")
