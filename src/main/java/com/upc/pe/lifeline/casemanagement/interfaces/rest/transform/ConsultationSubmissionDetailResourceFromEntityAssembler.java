@@ -20,7 +20,8 @@ public class ConsultationSubmissionDetailResourceFromEntityAssembler {
                 submission.isHelpRequested(), submission.getConsultationRecordedAt(), submission.getReceivedAt(),
                 patient == null ? null : new ConsultationSubmissionDetailResource.PatientResource(
                         patient.getName(), patient.getAgeYears(), patient.getLocationDescription(),
-                        patient.getProvince(), patient.getLatitude(), patient.getLongitude()),
+                        patient.getProvince(), patient.getLatitude(), patient.getLongitude(),
+                        patient.getAllergies(), patient.getBloodType(), patient.getFamilyContacts()),
                 answer == null ? null : new ConsultationSubmissionDetailResource.AnswerResource(
                         answer.getGuidanceText(), answer.getGuidanceStatus().name(),
                         answer.getPreliminaryPriority() == null ? null : answer.getPreliminaryPriority().name(),

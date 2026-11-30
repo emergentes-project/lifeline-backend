@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 
 @Service
 public class MedicalProfileVerificationService {
-    private static final Pattern LICENSE_FORMAT = Pattern.compile("[A-Z][0-9]{3}[0-9]{8}[0-9]{2}");
+    private static final Pattern LICENSE_FORMAT = Pattern.compile("(?=.*[0-9])[A-Z0-9-]{4,30}");
 
     private final MedicalProfileRepository medicalProfileRepository;
 

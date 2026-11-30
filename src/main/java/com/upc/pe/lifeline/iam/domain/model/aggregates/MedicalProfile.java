@@ -68,13 +68,14 @@ public class MedicalProfile extends AuditableAbstractAggregateRoot<MedicalProfil
     public boolean update(UpdateMedicalProfileCommand command) {
         String updatedLicense = command.professionalLicenseNumber().strip().toUpperCase(Locale.ROOT);
         boolean licenseChanged = !this.professionalLicenseNumber.equals(updatedLicense);
+        boolean requiresVerification = licenseChanged || !"APPROVED".equals(this.verificationStatus);
         this.professionalCategory = ProfessionalCategory.from(command.professionalCategory());
         this.professionalLicenseNumber = updatedLicense;
         this.specialty = command.specialty();
-        if (licenseChanged) {
+        if (requiresVerification) {
             this.verificationStatus = "PENDING";
             this.verifiedAt = null;
         }
-        return licenseChanged;
+        return requiresVerification;
     }
 }

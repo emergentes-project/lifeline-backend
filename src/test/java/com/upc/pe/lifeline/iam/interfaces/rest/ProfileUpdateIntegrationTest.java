@@ -94,12 +94,12 @@ class ProfileUpdateIntegrationTest {
     }
 
     @Test
-    void changedMedicalLicenseIsReverifiedAndUnchangedLicenseKeepsItsStatus() throws Exception {
+    void medicalLicenseCanBeReverifiedAndProfileRemainsReadable() throws Exception {
         userCommandService.handle(new RegisterMedicalProfessionalCommand(UUID.randomUUID() + "@example.com",
-                "secret", "First", "Doctor", null, "DOCTOR", "A3480045365123", null));
+                "secret", "First", "Doctor", null, "DOCTOR", "123456", null));
         User professional = userCommandService.handle(new RegisterMedicalProfessionalCommand(
                 UUID.randomUUID() + "@example.com", "secret", "Second", "Doctor", null,
-                "DOCTOR", "B3480045365123", null));
+                "DOCTOR", "234567", null));
         String token = token(professional, "MEDICAL_PROFESSIONAL");
         var original = medicalProfileRepository.findByUser_Id(professional.getId()).orElseThrow();
         assertThat(original.getVerificationStatus()).isEqualTo("APPROVED");
@@ -108,7 +108,7 @@ class ProfileUpdateIntegrationTest {
         mvc.perform(put("/api/v1/medical-profiles/me").header(HttpHeaders.AUTHORIZATION, token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"professionalCategory":"DOCTOR","professionalLicenseNumber":"b3480045365123",
+                                {"professionalCategory":"DOCTOR","professionalLicenseNumber":"234567",
                                  "specialty":"Cardiología"}
                                 """))
                 .andExpect(status().isOk())
@@ -119,7 +119,21 @@ class ProfileUpdateIntegrationTest {
         mvc.perform(put("/api/v1/medical-profiles/me").header(HttpHeaders.AUTHORIZATION, token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"professionalCategory":"DOCTOR","professionalLicenseNumber":"A3480045365123",
+                                {"professionalCategory":"DOCTOR","professionalLicenseNumber":"123456",
+                                 "specialty":"Cardiología"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verificationStatus").value("REJECTED"));
+
+        mvc.perform(get("/api/v1/medical-profiles/me").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.professionalLicenseNumber").value("123456"))
+                .andExpect(jsonPath("$.verificationStatus").value("REJECTED"));
+
+        mvc.perform(put("/api/v1/medical-profiles/me").header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"professionalCategory":"DOCTOR","professionalLicenseNumber":"123456",
                                  "specialty":"Cardiología"}
                                 """))
                 .andExpect(status().isOk())
@@ -128,14 +142,14 @@ class ProfileUpdateIntegrationTest {
         mvc.perform(put("/api/v1/medical-profiles/me").header(HttpHeaders.AUTHORIZATION, token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"professionalCategory":"DOCTOR","professionalLicenseNumber":"C3480045365123",
+                                {"professionalCategory":"DOCTOR","professionalLicenseNumber":"345678",
                                  "specialty":"Cardiología"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.verificationStatus").value("APPROVED"));
         mvc.perform(get("/api/v1/medical-profiles/me").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.professionalLicenseNumber").value("C3480045365123"));
+                .andExpect(jsonPath("$.professionalLicenseNumber").value("345678"));
     }
 
     private String token(User user, String role) {

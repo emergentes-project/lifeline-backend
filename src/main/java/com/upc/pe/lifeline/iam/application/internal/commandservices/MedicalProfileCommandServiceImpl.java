@@ -31,7 +31,7 @@ public class MedicalProfileCommandServiceImpl implements MedicalProfileCommandSe
     public MedicalProfile handle(UpdateMedicalProfileCommand command) {
         MedicalProfile profile = medicalProfileRepository.findByUser_Id(command.userId())
                 .orElseThrow(() -> new NoSuchElementException("Medical profile not found"));
-        boolean licenseChanged = profile.update(command);
+        boolean requiresVerification = profile.update(command);
         try {
             medicalProfileRepository.saveAndFlush(profile);
         } catch (DataIntegrityViolationException exception) {
@@ -39,7 +39,7 @@ public class MedicalProfileCommandServiceImpl implements MedicalProfileCommandSe
         } catch (DataAccessException exception) {
             throw new ProfileNotUpdatedException(exception);
         }
-        if (licenseChanged) {
+        if (requiresVerification) {
             eventPublisher.publishEvent(new MedicalProfessionalLicenseUpdatedEvent(command.userId()));
         }
         return profile;

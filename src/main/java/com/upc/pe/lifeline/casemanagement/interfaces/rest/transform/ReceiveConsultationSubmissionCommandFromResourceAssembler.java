@@ -6,9 +6,14 @@ import com.upc.pe.lifeline.casemanagement.interfaces.rest.resources.ReceiveConsu
 public class ReceiveConsultationSubmissionCommandFromResourceAssembler {
     public static ReceiveConsultationSubmissionCommand toCommandFromResource(
             ReceiveConsultationSubmissionResource resource) {
+        return toCommandFromResource(resource, resource.citizenUserId());
+    }
+
+    public static ReceiveConsultationSubmissionCommand toCommandFromResource(
+            ReceiveConsultationSubmissionResource resource, java.util.UUID authenticatedCitizenUserId) {
         return new ReceiveConsultationSubmissionCommand(
                 resource.mobileConsultationId(),
-                resource.citizenUserId(),
+                authenticatedCitizenUserId,
                 resource.inputText(),
                 resource.helpRequested(),
                 patient(resource.patient()),
@@ -24,7 +29,8 @@ public class ReceiveConsultationSubmissionCommandFromResourceAssembler {
         }
         return new ReceiveConsultationSubmissionCommand.PatientData(
                 patient.name(), patient.ageYears(), patient.locationDescription(),
-                patient.province(), patient.latitude(), patient.longitude(), patient.phone());
+                patient.province(), patient.latitude(), patient.longitude(), patient.phone(),
+                patient.allergies(), patient.bloodType(), patient.familyContacts());
     }
 
     private static ReceiveConsultationSubmissionCommand.AnswerData answer(
