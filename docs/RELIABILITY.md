@@ -60,3 +60,10 @@ docker compose -f integration/compose.yml --profile concurrency stop
 ```
 
 El proyecto Docker `lifeline-rel-e2e` usa exclusivamente PostgreSQL y puertos de loopback de prueba. No utiliza credenciales de Supabase/Azure. Comprueba duplicados HTTP/JMS, persistencia tras recrear el broker, recuperaciÃ³n del outbox, rechazo de un nombre TLS incorrecto, concurrencia entre dos API y pausa del worker mientras su API estÃ¡ caÃ­da. No eliminar volÃºmenes de producciÃ³n para ejecutar estas pruebas.
+
+## Conexiones PostgreSQL
+
+Cada instancia limita Hikari a cinco conexiones y mantiene una conexión ociosa.
+Dos backends suman como máximo diez, dejando margen en el pool de sesión
+de Supabase, cuyo límite observado fue de quince. DB_POOL_MAX_SIZE y
+DB_POOL_MIN_IDLE permiten ajustar esos valores según el número de instancias.
